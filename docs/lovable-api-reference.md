@@ -5,7 +5,7 @@
 > This one walks every public endpoint with method, path, headers, request
 > body, response body, real example, and operational notes.
 >
-> Source of truth: `@lovable.dev/sdk` v0.1.7 (`dist/index.d.ts` + the
+> Source of truth: `@lovable.dev/sdk` v0.1.8 (`dist/index.d.ts` + the
 > compiled JS), supplemented by live network captures against
 > `https://api.lovable.dev` and `https://lovable.dev` between 2026-04-30 and
 > the date of this commit. JSON response examples are real responses,
@@ -22,6 +22,8 @@
   - `Lovable-API-Key: lov_...` (public surface only)
 - **Always set `Accept: application/json`** for JSON endpoints. The SDK does
   this for you.
+- **SDK 0.1.8+ sends `X-Client-Source`** (`sdk` by default). `lovagentic`
+  sets this to `cli` so Lovable observability can distinguish agent runs.
 - **Content type for POST/PUT bodies** is `application/json` unless noted.
 - **All timestamps** are ISO 8601 strings (`2026-04-30T19:32:22.200Z`).
 - **All IDs** are opaque strings; sometimes UUIDs, sometimes Firebase doc
@@ -57,6 +59,7 @@ with the matching HTTP status. The SDK wraps them in `ApiError(status, message, 
   - [GET /v1/workspaces/{wsId}/available-template-projects](#get-v1workspaceswsidavailable-template-projects)
 - [Messages & chat](#messages--chat)
   - [POST /v1/projects/{pid}/messages](#post-v1projectspidmessages)
+  - [GET /v1/projects/{pid}/messages](#get-v1projectspidmessages)
   - [GET /v1/projects/{pid}/messages/{mid}](#get-v1projectspidmessagesmid)
   - [POST /v1/projects/{pid}/messages/stream (SSE)](#post-v1projectspidmessagesstream-sse)
 - [Edits & git](#edits--git)
@@ -561,6 +564,36 @@ asynchronously — use `client.waitForResponse(pid)` (or poll the project's
 latest message) to obtain it. The SDK exposes the same payload with keys
 remapped to camelCase (`messageId`, `aiMessageId` is *not* populated until
 the assistant message exists).
+
+---
+
+### `GET /v1/projects/{pid}/messages`
+
+| | |
+|---|---|
+| **Auth** | required |
+| **SDK** | `client.listMessages(pid, { limit?, before? })` |
+
+Returns recent project messages newest-first. Use `before` with a message id
+from the previous page to paginate backwards through chat history.
+
+**Response 200 — `ListMessagesResponse`**
+
+```jsonc
+{
+  "messages": [
+    {
+      "message_id": "msg_…",
+      "role": "user" | "assistant" | "system",
+      "content": "…",
+      "status": "completed",
+      "created_at": "…",
+      "edit_id": "edit_…" // optional
+    }
+  ],
+  "has_more": true
+}
+```
 
 ---
 
@@ -1353,6 +1386,20 @@ interface GetMessageResponse {
   error?: string | null;
 }
 
+interface MessageSummary {
+  message_id: string;
+  role: string;
+  content: string;
+  status: string;
+  created_at: string;
+  edit_id?: string;
+}
+
+interface ListMessagesResponse {
+  messages: MessageSummary[];
+  has_more: boolean;
+}
+
 interface DeploymentResponse {
   deployment_id: string;
   status: "queued" | "in_progress" | "succeeded" | "failed";
@@ -1573,12 +1620,15 @@ console.log("New project:", projectId);
 - **Custom connector URLs are checked at install time only.** A subsequent
   network failure does not deactivate the connector; it just produces tool
   errors in the agent's traces.
+- **SDK 0.1.8 removed `getDatabaseConnectionInfo()`.** The HTTP endpoint is
+  still documented here; `lovagentic` calls it directly as a compatibility
+  fallback when that SDK helper is absent.
 - **`/v1/_dev/...` endpoints require an API key.** A Firebase Bearer token
   is rejected with `403 dev_api_key_required`.
 
 ---
 
-_Last verified against SDK 0.1.7: 2026-05-05._
+_Last verified against SDK 0.1.8: 2026-05-20._
 
 ---
 

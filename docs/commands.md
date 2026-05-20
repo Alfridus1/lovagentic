@@ -1083,25 +1083,28 @@ Capture an API-backed project snapshot: project state, URLs, knowledge, files,
 and edit history.
 
 Arguments:
-  target-url        Lovable project URL or project id
+  target-url          Lovable project URL or project id
 
 Options:
-  --backend <kind>  Backend for this flow: api only (default: "api")
-  --ref <ref>       Git ref for file listing/content (defaults to latest commit
-                    or HEAD)
-  --max-files <n>   Maximum files to include in the file tree (default: 500)
-  --max-edits <n>   Maximum edits to include (default: 50)
-  --no-files        Skip project file listing
-  --file-content    Include text file contents for listed non-binary files
-                    (default: false)
-  --no-knowledge    Skip project and workspace knowledge
-  --no-edits        Skip edit history
-  --no-database     Skip the database status probe
-  --mcp             Include workspace connectors, MCP connector status, and
-                    connector catalog (default: false)
-  --output <path>   Write the full snapshot JSON to this path
-  --json            Print the full snapshot JSON (default: false)
-  -h, --help        display help for command
+  --backend <kind>    Backend for this flow: api only (default: "api")
+  --ref <ref>         Git ref for file listing/content (defaults to latest
+                      commit or HEAD)
+  --max-files <n>     Maximum files to include in the file tree (default: 500)
+  --max-edits <n>     Maximum edits to include (default: 50)
+  --max-messages <n>  Maximum recent messages to include with --messages
+                      (default: 25)
+  --no-files          Skip project file listing
+  --file-content      Include text file contents for listed non-binary files
+                      (default: false)
+  --no-knowledge      Skip project and workspace knowledge
+  --no-edits          Skip edit history
+  --messages          Include recent project message history (default: false)
+  --no-database       Skip the database status probe
+  --mcp               Include workspace connectors, MCP connector status, and
+                      connector catalog (default: false)
+  --output <path>     Write the full snapshot JSON to this path
+  --json              Print the full snapshot JSON (default: false)
+  -h, --help          display help for command
 ```
 
 ## diff

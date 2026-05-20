@@ -109,7 +109,7 @@ test("buildApiDiff fails clearly when latest edit has no commit sha", async () =
 
 // ---- snapshot: database state + truncation warnings ----
 
-function makeFakeSnapshotBackend({ files = [], database = null, calls = {} } = {}) {
+function makeFakeSnapshotBackend({ files = [], database = null, messages = null, calls = {} } = {}) {
   return {
     getProjectState: async () => {
       calls.getProjectState = (calls.getProjectState || 0) + 1;
@@ -127,6 +127,11 @@ function makeFakeSnapshotBackend({ files = [], database = null, calls = {} } = {
     getWorkspaceKnowledge: async () => ({ content: "" }),
     listFiles: async () => ({ files }),
     listEdits: async () => ({ edits: [], has_more: false }),
+    listMessages: async (projectId, params) => {
+      calls.listMessages = (calls.listMessages || 0) + 1;
+      calls.listMessagesParams = { projectId, params };
+      return messages ?? { messages: [], has_more: false };
+    },
     getDatabaseStatus: async () => {
       calls.getDatabaseStatus = (calls.getDatabaseStatus || 0) + 1;
       return database;
@@ -167,6 +172,33 @@ test("buildApiSnapshot honours { database: false } as an opt-out", async () => {
   );
 });
 
+test("buildApiSnapshot includes recent messages only when requested", async () => {
+  const calls = {};
+  const backend = makeFakeSnapshotBackend({
+    messages: {
+      messages: [
+        { message_id: "msg_1", role: "user", content: "Build it", status: "completed" },
+      ],
+      has_more: true,
+    },
+    calls,
+  });
+  const snapshot = await buildApiSnapshot(
+    backend,
+    "https://lovable.dev/projects/36597153-8b79-41be-8d71-3d9d3afa4a39",
+    { messages: true, maxMessages: 1 }
+  );
+
+  assert.equal(calls.listMessages, 1);
+  assert.deepEqual(calls.listMessagesParams, {
+    projectId: "36597153-8b79-41be-8d71-3d9d3afa4a39",
+    params: { limit: 1 },
+  });
+  assert.equal(snapshot.messages.total, 1);
+  assert.equal(snapshot.messages.hasMore, true);
+  assert.equal(snapshot.messages.entries[0].message_id, "msg_1");
+});
+
 test("buildApiSnapshot pushes a warning when files are truncated", async () => {
   const files = Array.from({ length: 200 }, (_, i) => ({
     path: `src/file-${i}.ts`,
@@ -195,12 +227,14 @@ test("formatSnapshotSummary includes the database row and a loud truncation hint
     publishedUrl: null,
     files: { returned: 50, total: 200, truncated: true },
     edits: { total: 1, hasMore: false },
+    messages: { total: 2, hasMore: true },
     knowledge: { content: "k" },
     database: { enabled: true, stack: "supabase" },
     warnings: ["Files truncated: showing 50 of 200 entries; pass --max-files <n> to widen."],
   };
   const out = formatSnapshotSummary(snapshotEnabled);
   assert.match(out, /Database: enabled \(supabase\)/);
+  assert.match(out, /Messages: 2\+/);
   assert.match(out, /⚠️.*truncated.*--max-files/);
   assert.match(out, /Files truncated: showing 50 of 200/);
 });

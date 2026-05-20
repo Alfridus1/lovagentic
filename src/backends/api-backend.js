@@ -67,6 +67,7 @@ export function getApiBackendCapabilities() {
     CAPABILITIES.PROJECT_REMIX,
     CAPABILITIES.PROMPT_SUBMIT,
     CAPABILITIES.PROMPT_MODE,
+    CAPABILITIES.MESSAGES_LIST,
     CAPABILITIES.KNOWLEDGE_READ,
     CAPABILITIES.KNOWLEDGE_WRITE,
     CAPABILITIES.PUBLISH_RUN,
@@ -189,11 +190,13 @@ export async function createApiBackend(options = {}) {
     );
   }
 
+  const clientSource = normalizeClientSource(options.clientSource);
   const client = new LovableClient({
     apiKey: config.apiKey,
     bearerToken: config.bearerToken,
     baseUrl: config.baseUrl,
-    headers: options.headers
+    headers: options.headers,
+    clientSource
   });
 
   const features = getApiBackendCapabilities();
@@ -317,6 +320,16 @@ export async function createApiBackend(options = {}) {
 
     async getMessage(projectId, messageId) {
       return await client.getMessage(projectId, messageId);
+    },
+
+    async listMessages(projectId, params) {
+      if (typeof client.listMessages === "function") {
+        return await client.listMessages(projectId, params);
+      }
+      return await requestApiJson(config, buildProjectMessagesPath(projectId, params), {
+        headers: options.headers,
+        clientSource
+      });
     },
 
     async waitForMessageCompletion(projectId, messageId, options) {
@@ -452,7 +465,13 @@ export async function createApiBackend(options = {}) {
     },
 
     async getDatabaseConnectionInfo(projectId) {
-      return await client.getDatabaseConnectionInfo(projectId);
+      if (typeof client.getDatabaseConnectionInfo === "function") {
+        return await client.getDatabaseConnectionInfo(projectId);
+      }
+      return await requestApiJson(config, buildProjectDatabaseConnectionInfoPath(projectId), {
+        headers: options.headers,
+        clientSource
+      });
     },
 
     async close() {
@@ -479,6 +498,45 @@ export function normalizeRemixOptions(options = {}) {
   delete out.includeAgentState;
   delete out.include_agent_state;
   return out;
+}
+
+export function normalizeClientSource(value) {
+  const source = String(value ?? "").trim();
+  return source || "cli";
+}
+
+export function buildProjectMessagesPath(projectId, params = {}) {
+  const query = new URLSearchParams();
+  if (params.limit !== undefined) query.set("limit", String(params.limit));
+  if (params.before) query.set("before", String(params.before));
+  const suffix = query.toString();
+  return `/v1/projects/${encodeURIComponent(projectId)}/messages${suffix ? `?${suffix}` : ""}`;
+}
+
+export function buildProjectDatabaseConnectionInfoPath(projectId) {
+  return `/v1/projects/${encodeURIComponent(projectId)}/database/connection-info`;
+}
+
+export function buildApiRequestHeaders(config, options = {}) {
+  const extraHeaders = { ...(options.headers ?? {}) };
+  delete extraHeaders.Authorization;
+  delete extraHeaders.authorization;
+  delete extraHeaders["Lovable-API-Key"];
+  delete extraHeaders["lovable-api-key"];
+  const headers = {
+    "X-Client-Source": normalizeClientSource(options.clientSource),
+    ...extraHeaders,
+    Accept: "application/json"
+  };
+  if (config?.apiKey) {
+    headers["Lovable-API-Key"] = config.apiKey;
+  } else if (config?.bearerToken) {
+    headers.Authorization = `Bearer ${config.bearerToken}`;
+  }
+  if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+  return headers;
 }
 
 export function normalizeConnectorListResponse(response) {
@@ -518,6 +576,33 @@ function firstArray(...values) {
 
 function isPlainObject(value) {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+async function requestApiJson(config, requestPath, options = {}) {
+  const response = await fetch(`${config.baseUrl}${requestPath}`, {
+    method: options.method ?? "GET",
+    headers: buildApiRequestHeaders(config, options),
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    signal: options.signal
+  });
+  if (!response.ok) {
+    throw new Error(await formatApiResponseError(response));
+  }
+  if (response.status === 204) return undefined;
+  return await response.json();
+}
+
+async function formatApiResponseError(response) {
+  let details = "";
+  try {
+    const body = await response.clone().json();
+    details = body?.message || body?.title || body?.detail || "";
+  } catch {
+    // Keep the generic status message.
+  }
+  return details
+    ? `HTTP ${response.status}: ${details}`
+    : `HTTP ${response.status}${response.statusText ? `: ${response.statusText}` : ""}`;
 }
 
 async function normalizeFiles(files) {

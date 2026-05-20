@@ -21,6 +21,7 @@ export const CAPABILITIES = Object.freeze({
   PROMPT_CHAT_LOOP: "prompt.chat-loop",
   PROMPT_FIDELITY_LOOP: "prompt.fidelity-loop",
   PROMPT_QUESTIONS: "prompt.questions",
+  MESSAGES_LIST: "messages.list",
 
   // Actions
   ACTIONS_LIST: "actions.list",

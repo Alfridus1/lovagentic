@@ -9,8 +9,12 @@ import {
   enrichProjectWithAggregates,
   mergeProjectAggregates,
   clearApiBackendCaches,
+  buildApiRequestHeaders,
+  buildProjectDatabaseConnectionInfoPath,
+  buildProjectMessagesPath,
   normalizeConnectorCatalogResponse,
   normalizeConnectorListResponse,
+  normalizeClientSource,
   normalizeMcpServerListResponse,
   normalizeRemixOptions,
 } from "../src/backends/api-backend.js";
@@ -31,6 +35,7 @@ test("api backend advertises official SDK-backed capabilities", () => {
   assert.equal(capabilities.has(CAPABILITIES.PROJECT_LIST), true);
   assert.equal(capabilities.has(CAPABILITIES.PROJECT_CREATE), true);
   assert.equal(capabilities.has(CAPABILITIES.PROMPT_SUBMIT), true);
+  assert.equal(capabilities.has(CAPABILITIES.MESSAGES_LIST), true);
   assert.equal(capabilities.has(CAPABILITIES.PUBLISH_RUN), true);
   assert.equal(capabilities.has(CAPABILITIES.MCP_SERVERS), true);
   assert.equal(capabilities.has(CAPABILITIES.MCP_CONNECTORS), true);
@@ -117,6 +122,42 @@ test("api backend strips removed remix includeAgentState option", () => {
     workspaceId: "ws_1",
     includeHistory: true,
   });
+});
+
+test("api backend defaults SDK client source to cli", () => {
+  assert.equal(normalizeClientSource(), "cli");
+  assert.equal(normalizeClientSource(""), "cli");
+  assert.equal(normalizeClientSource("agent-runbook"), "agent-runbook");
+});
+
+test("api backend builds message and database fallback paths", () => {
+  assert.equal(
+    buildProjectMessagesPath("project 1", { limit: 10, before: "msg/1" }),
+    "/v1/projects/project%201/messages?limit=10&before=msg%2F1"
+  );
+  assert.equal(
+    buildProjectDatabaseConnectionInfoPath("project 1"),
+    "/v1/projects/project%201/database/connection-info"
+  );
+});
+
+test("api backend fallback headers tag CLI source and protect auth headers", () => {
+  const headers = buildApiRequestHeaders(
+    { apiKey: "lov_real", baseUrl: "https://api.lovable.dev" },
+    {
+      clientSource: "test-cli",
+      headers: {
+        Authorization: "Bearer attacker",
+        "Lovable-API-Key": "lov_attacker",
+        "X-Custom": "ok",
+      },
+    }
+  );
+
+  assert.equal(headers["X-Client-Source"], "test-cli");
+  assert.equal(headers["Lovable-API-Key"], "lov_real");
+  assert.equal(headers.Authorization, undefined);
+  assert.equal(headers["X-Custom"], "ok");
 });
 
 // ---- enrichment workaround for the slim getProject response ----
