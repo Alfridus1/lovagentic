@@ -165,7 +165,7 @@ Lovable-API-Key:  lov_...
 
 (Pick exactly one — sending both is rejected by the SDK constructor.)
 
-Endpoints we have reproduced from the v0.1.7 SDK:
+Endpoints we have reproduced from the v0.1.8 SDK:
 
 | Method | Path                                                                                 | Purpose                                      |
 |-------:|--------------------------------------------------------------------------------------|----------------------------------------------|

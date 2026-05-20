@@ -36,6 +36,7 @@ export async function buildApiSnapshot(apiBackend, targetUrl, options = {}) {
   const ref = options.ref || project.latest_commit_sha || project.main_branch || "HEAD";
   const maxFiles = normalizePositiveInteger(options.maxFiles, 500);
   const maxEdits = normalizePositiveInteger(options.maxEdits, 50);
+  const maxMessages = normalizePositiveInteger(options.maxMessages, 25);
 
   const snapshot = {
     schemaVersion: SNAPSHOT_SCHEMA_VERSION,
@@ -54,6 +55,7 @@ export async function buildApiSnapshot(apiBackend, targetUrl, options = {}) {
     files: null,
     fileContents: null,
     edits: null,
+    messages: null,
     database: null,
     mcp: null,
     warnings: []
@@ -153,6 +155,19 @@ export async function buildApiSnapshot(apiBackend, targetUrl, options = {}) {
       total: editsResponse?.edits?.length ?? 0,
       hasMore: Boolean(editsResponse?.has_more),
       entries: editsResponse?.edits ?? []
+    };
+  }
+
+  if (options.messages && typeof apiBackend.listMessages === "function") {
+    const messagesResponse = await maybeCall(() => apiBackend.listMessages(projectId, { limit: maxMessages }), {
+      warnings: snapshot.warnings,
+      label: "message history"
+    });
+    snapshot.messages = {
+      limit: maxMessages,
+      total: messagesResponse?.messages?.length ?? 0,
+      hasMore: Boolean(messagesResponse?.has_more),
+      entries: messagesResponse?.messages ?? []
     };
   }
 
@@ -301,6 +316,7 @@ export function formatSnapshotSummary(snapshot) {
     `Files: ${filesLine}`,
     `File contents: ${snapshot.fileContents ? snapshot.fileContents.total : "skipped"}`,
     `Edits: ${snapshot.edits ? `${snapshot.edits.total}${snapshot.edits.hasMore ? "+" : ""}` : "skipped"}`,
+    `Messages: ${snapshot.messages ? `${snapshot.messages.total}${snapshot.messages.hasMore ? "+" : ""}` : "skipped"}`,
     `Knowledge: ${snapshot.knowledge ? "included" : "skipped"}`,
     `Database: ${dbStatus}`,
     `Warnings: ${snapshot.warnings.length}`

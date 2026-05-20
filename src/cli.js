@@ -3129,10 +3129,12 @@ program
   .option("--ref <ref>", "Git ref for file listing/content (defaults to latest commit or HEAD)")
   .option("--max-files <n>", "Maximum files to include in the file tree", parseInteger, 500)
   .option("--max-edits <n>", "Maximum edits to include", parseInteger, 50)
+  .option("--max-messages <n>", "Maximum recent messages to include with --messages", parseInteger, 25)
   .option("--no-files", "Skip project file listing")
   .option("--file-content", "Include text file contents for listed non-binary files", false)
   .option("--no-knowledge", "Skip project and workspace knowledge")
   .option("--no-edits", "Skip edit history")
+  .option("--messages", "Include recent project message history", false)
   .option("--no-database", "Skip the database status probe")
   .option("--mcp", "Include workspace connectors, MCP connector status, and connector catalog", false)
   .option("--output <path>", "Write the full snapshot JSON to this path")
@@ -3143,10 +3145,12 @@ program
       ref: options.ref,
       maxFiles: options.maxFiles,
       maxEdits: options.maxEdits,
+      maxMessages: options.maxMessages,
       files: Boolean(options.files),
       fileContent: Boolean(options.fileContent),
       knowledge: Boolean(options.knowledge),
       edits: Boolean(options.edits),
+      messages: Boolean(options.messages),
       database: Boolean(options.database),
       mcp: Boolean(options.mcp)
     });
